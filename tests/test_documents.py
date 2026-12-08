@@ -1,4 +1,4 @@
-﻿from datetime import date
+﻿from datetime import date, datetime
 
 from passport_engine.documents import validate_documents
 from passport_engine.models import Application, Document
@@ -15,7 +15,7 @@ def make_app(service="NORMAL", dob=date(1995, 5, 10),
         service=service,
         booklet_pages=36,
         centre_id="C01",
-        applied_at=date(2026, 12, 7).__class__(2026, 12, 7),
+        applied_at=datetime(2026, 12, 7, 10, 0),
         documents=documents or [],
         address_changed=address_changed,
     )
