@@ -75,6 +75,8 @@ class Application:
 
     reschedule_count: int = 0
     no_show_count: int = 0
+    no_show_at: Optional[datetime] = None
+    rebook_count: int = 0
 
 
 @dataclass
