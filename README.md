@@ -4,12 +4,13 @@ Python 3.10+ (standard library only; `pytest` for tests). Command-file driven, n
 
 ## Run
 ```
-python main.py --centres data/centres.csv --apps data/applications.csv \
-  --docs data/documents.csv --events data/events.csv --out out
-python -m pytest -q          # 223 tests
-python tools/generate_sample_data.py   # rebuild the sample data (3 centres x 10 days, 120 apps, 80 events)
+python tools/generate_sample_data.py
+python main.py --centres data/centres.csv --apps data/applications.csv --docs data/documents.csv --events data/events.csv --out out
+python -m pytest -q
 ```
 Outputs in `out/`: `validation.txt`, `allocations.txt` (with priority reasons), `fees.txt`, `events.log`, `fee_ledger.txt`, `final_status.txt`, `day_sheets.txt`, `appointment_letters.txt`, `summary.txt`, `input_errors.txt`.
+
+The default batch time is the latest application timestamp. Pass `--as-of "2026-11-06 18:00"` to use the sample generator's exact batch time. Invalid rows are listed in `input_errors.txt`. The optional inline documents column accepts semicolon-separated `TYPE:STATUS[:YYYY-MM-DD]` entries.
 
 ## Docs
 `docs/DESIGN.md` (design + BR-01…BR-40 register + module ownership), `docs/DESIGN.pdf`, `docs/DECISION_LOG.md`, `docs/VIVA_NOTES.md`.

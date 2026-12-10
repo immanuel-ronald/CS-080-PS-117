@@ -3,7 +3,7 @@
 from datetime import timedelta
 from typing import Iterable, List, Optional
 
-from .calendar_utils import age_on, parse_date, parse_time
+from .calendar_utils import parse_date, parse_time
 from .engine import Engine
 from .fees import calculate_refund, compute_fee
 from .models import Application, Booking, Event
@@ -63,8 +63,12 @@ def _reschedule(engine: Engine, event: Event, app: Application) -> List[str]:
         return _reject(event, "INVALID_TARGET")
 
     old_queue_time = app.queue_time
+    promotions = []
     if third_reschedule:
         app.queue_time = event.event_time
+        # Keep the original seat reserved in case higher-priority applicants
+        # take the last alternative and the reschedule must be refused.
+        promotions = engine.drain_waitlist(event.event_time, ahead_of=engine._rank_key(app, event.event_time))
     old_booking = _release_booking(engine, app)
     candidate, reason = engine.find_slot(
         app,
@@ -77,7 +81,7 @@ def _reschedule(engine: Engine, event: Event, app: Application) -> List[str]:
     if candidate is None:
         _restore_booking(engine, app, old_booking)
         app.queue_time = old_queue_time
-        return _reject(event, reason or "NO_CAPACITY_IN_WINDOW")
+        return _reject(event, reason or "NO_CAPACITY_IN_WINDOW") + promotions
 
     app.reschedule_count += 1
     new_booking = engine.commit(app, candidate, "rescheduled; no fee charged or refunded")
@@ -86,6 +90,7 @@ def _reschedule(engine: Engine, event: Event, app: Application) -> List[str]:
         "OK",
         f"{new_booking.centre_id} {new_booking.day} {new_booking.start:%H:%M}",
     )]
+    lines.extend(promotions)
     lines.extend(engine.drain_waitlist(event.event_time))
     return lines
 
@@ -177,7 +182,7 @@ def _walkin(engine: Engine, event: Event, app: Application) -> List[str]:
     if plan is None:
         return _reject(event, "NO_PUBLISHED_SLOTS")
     category, detail = effective_category(app, requested_day)
-    if app.dob > requested_day or not (age_on(app.dob, requested_day) >= 60 or app.differently_abled):
+    if category not in {"SENIOR_CITIZEN", "DIFFERENTLY_ABLED"}:
         return _reject(event, "WALKIN_NOT_ELIGIBLE")
     if plan.walkin_count >= walkin_cap(plan.day_cap):
         return _reject(event, "WALKIN_CAPACITY")

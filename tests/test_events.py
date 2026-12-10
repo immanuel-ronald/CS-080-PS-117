@@ -294,3 +294,41 @@ def test_walkin_daily_capacity_is_floor_of_ten_percent():
     assert plan.walkin_count == 3
     assert sum("-> OK" in result for result in results) == 3
     assert "WALKIN_CAPACITY" in results[3]
+
+
+def test_third_reschedule_gives_earlier_waiter_first_choice():
+    day = date(2026, 11, 12)
+    engine = Engine({("C01", day): DayPlan("C01", day, slot_cap=1)})
+    app = make_app()
+    book(engine, app)
+    app.reschedule_count = 2
+    waiting = make_app("Waiting")
+    engine.add_application(waiting)
+    waiting.status = "WAITLISTED"
+
+    result = emit(engine, datetime(2026, 11, 8, 8), "RESCHEDULE")
+
+    assert "-> OK" in result[0]
+    assert waiting.booking.slot_idx == 1
+    assert app.booking.slot_idx == 2
+
+
+def test_free_rebooking_accepts_exactly_thirty_days():
+    engine = make_engine()
+    app = make_app()
+    book(engine, app)
+    missed = app.booking.start_dt
+    fee = app.fee
+    emit(engine, missed, "NOSHOW")
+    result = emit(engine, missed + timedelta(days=30), "REBOOK")
+    assert "-> OK" in result[0]
+    assert app.fee is fee
+
+
+def test_senior_tatkal_applicant_is_outside_walkin_categories():
+    engine = make_engine()
+    _noshows(engine, 1)
+    app, result = _walkin(engine, "T", datetime(2026, 11, 3, 9, 8), service="TATKAL",
+                          documents=[Document(t, "V") for t in ("AADHAAR", "BIRTH_CERTIFICATE", "PHOTO")])
+    assert "WALKIN_NOT_ELIGIBLE" in result[0]
+    assert app.booking is None
